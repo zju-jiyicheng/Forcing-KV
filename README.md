@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/institutions.svg" width="468" alt="Zhejiang University · Video Rebirth · The Hong Kong University of Science and Technology · Beijing Jiaotong University">
+
 <h1>Forcing-KV: Hybrid KV Cache Compression for Efficient Autoregressive Video Diffusion Models</h1>
 
 
