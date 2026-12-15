@@ -16,7 +16,7 @@ from wan.modules.t5 import umt5_xxl
 
 
 class WanTextEncoder(torch.nn.Module):
-    def __init__(self) -> None:
+    def __init__(self, model_dir="/ycji/code/Forcing-KV/pretrained/Wan2.1-T2V-1.3B") -> None:
         super().__init__()
 
         self.text_encoder = umt5_xxl(
@@ -26,7 +26,7 @@ class WanTextEncoder(torch.nn.Module):
             device=torch.device('cpu')
         ).eval().requires_grad_(False)
         self.text_encoder.load_state_dict(
-            torch.load("/ycji/code/Forcing-KV/pretrained/Wan2.1-T2V-1.3B/models_t5_umt5-xxl-enc-bf16.pth",
+            torch.load(os.path.join(model_dir, "models_t5_umt5-xxl-enc-bf16.pth"),
                        map_location='cpu', weights_only=False)
         )
         
@@ -35,7 +35,7 @@ class WanTextEncoder(torch.nn.Module):
             self.text_encoder = self.text_encoder.cuda()
 
         self.tokenizer = HuggingfaceTokenizer(
-            name="/ycji/code/Forcing-KV/pretrained/Wan2.1-T2V-1.3B/google/umt5-xxl/", seq_len=512, clean='whitespace')
+            name=os.path.join(model_dir, "google/umt5-xxl"), seq_len=512, clean='whitespace')
 
     @property
     def device(self):
@@ -60,7 +60,7 @@ class WanTextEncoder(torch.nn.Module):
 
 
 class WanVAEWrapper(torch.nn.Module):
-    def __init__(self):
+    def __init__(self, model_dir="/ycji/code/Forcing-KV/pretrained/Wan2.1-T2V-1.3B"):
         super().__init__()
         mean = [
             -0.7571, -0.7089, -0.9113, 0.1075, -0.1745, 0.9653, -0.1517, 1.5508,
@@ -75,7 +75,7 @@ class WanVAEWrapper(torch.nn.Module):
 
         # init model
         self.model = _video_vae(
-            pretrained_path="/ycji/code/Forcing-KV/pretrained/Wan2.1-T2V-1.3B/Wan2.1_VAE.pth",
+            pretrained_path=os.path.join(model_dir, "Wan2.1_VAE.pth"),
             z_dim=16,
         ).eval().requires_grad_(False)
 

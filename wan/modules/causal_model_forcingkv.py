@@ -166,7 +166,9 @@ def _fill_cache_from_chunk_indices_(cache_tensor, candidate_tensor, keep_chunk_i
         return cache_tensor[:, :0]
 
     keep_chunk_indices = keep_chunk_indices.to(device=candidate_tensor.device, dtype=torch.long)
-    selected_chunks = candidate_tensor.index_select(dim=1, index=keep_chunk_indices)
+    # Indices are [batch, kept chunks]. Each prompt has its own temporal history.
+    rows = torch.arange(candidate_tensor.size(0), device=candidate_tensor.device)
+    selected_chunks = candidate_tensor[rows[:, None], keep_chunk_indices]
     expected_tokens = selected_chunks.shape[1] * chunk_tokens
     if expected_tokens != cache_tensor.shape[1]:
         raise ValueError(f"{cache_name} expected {cache_tensor.shape[1]} tokens from selected chunks, got {expected_tokens}")
@@ -283,24 +285,14 @@ class CausalWanSelfAttention(nn.Module):
         boundary_frame_k = new_frames_k[:, carried_new_frames:carried_new_frames + 1].contiguous()
 
         if layer_idx == 1:
-            chain_frames = torch.cat([candidate_frames_k[:1], boundary_frame_k[:1]], dim=1)
-            current_chunks = chain_frames[:, :3].reshape(
-                1, 3, num_frame_patch, chunk_tokens, chain_frames.shape[3], chain_frames.shape[4]
-            ).reshape(1, 3, num_frame_patch, chunk_tokens, -1)
-            next_chunks = chain_frames[:, 1:].reshape(
-                1, 3, num_frame_patch, chunk_tokens, chain_frames.shape[3], chain_frames.shape[4]
-            ).reshape(1, 3, num_frame_patch, chunk_tokens, -1)
-            token_scores = F.cosine_similarity(current_chunks, next_chunks, dim=-1)
-            patch_scores = token_scores.mean(dim=3)[0]
+            chain_frames = torch.cat([candidate_frames_k, boundary_frame_k], dim=1)
+            chunks = chain_frames.reshape(chain_frames.size(0), 4, num_frame_patch, chunk_tokens, -1)
+            token_scores = F.cosine_similarity(chunks[:, :-1], chunks[:, 1:], dim=-1)
+            patch_scores = token_scores.mean(dim=3)
+            keep_indices = torch.topk(
+                patch_scores.flatten(1), k=keep_chunk_count, largest=False, dim=1
+            ).indices.sort(dim=1).values
 
-            if keep_chunk_count > 0:
-                flat_scores = patch_scores.reshape(-1)
-                keep_indices = torch.topk(flat_scores, k=keep_chunk_count, largest=False, dim=-1).indices
-                keep_indices = torch.sort(keep_indices).values
-            else:
-                keep_indices = torch.empty((0,), device=patch_scores.device, dtype=torch.long)
-
-            # print(patch_scores)
             CausalWanSelfAttention.shared_dynamic_patch_score = patch_scores.detach()
             CausalWanSelfAttention.shared_dynamic_chunk_indices = keep_indices.detach()
             self.patch_dynamic_score = patch_scores.detach()

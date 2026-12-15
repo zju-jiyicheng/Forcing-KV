@@ -239,6 +239,9 @@ class CausalWanSelfAttention(nn.Module):
             attn_value = kv_cache["v"][:, max(0, local_end_index - self.max_attention_size):local_end_index]
 
 
+            if "head_probe" in kv_cache:
+                kv_cache["head_probe"](blk_idx, roped_query, attn_key)
+
             x = attention(
                 roped_query,
                 attn_key,

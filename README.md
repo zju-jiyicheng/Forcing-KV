@@ -38,7 +38,7 @@
 ## ✨ Highlights
 
 1. **KV Compression Method**: [Forcing-KV](https://github.com/zju-jiyicheng/Forcing-KV) is a hybrid KV cache compression method for autoregressive video diffusion models that accelerates inference, reduces cache memory,  and even improves quality.
-2. **Inference Toolkit**:This repository is an inference-side toolkit providing inference scripts for multiple models ([Self-Forcing](https://github.com/guandeh17/Self-Forcing), [LongLive](https://github.com/NVlabs/LongLive), [Causal Forcing](https://github.com/thu-ml/Causal-Forcing),[Krea-realtime-14B](https://github.com/krea-ai/realtime-video), [Raven](https://github.com/mvp-ai-lab/RAVEN), [Rolling-Forcing](https://github.com/TencentARC/RollingForcing)) and various acceleration techniques ([Forcing-KV](https://github.com/zju-jiyicheng/Forcing-KV), [Dummy Forcing](https://github.com/csguoh/DummyForcing), [TeaCache](https://github.com/ali-vilab/TeaCache), [FP8 Quantization](https://github.com/thu-ml/SageAttention)), facilitating research and comparative studies.
+2. **Inference Toolkit**: This repository is an inference-side toolkit providing inference scripts for multiple models ([Self-Forcing](https://github.com/guandeh17/Self-Forcing), [LongLive](https://github.com/NVlabs/LongLive), [Causal Forcing](https://github.com/thu-ml/Causal-Forcing),[Krea-realtime-14B](https://github.com/krea-ai/realtime-video), [Raven](https://github.com/mvp-ai-lab/RAVEN), [Rolling-Forcing](https://github.com/TencentARC/RollingForcing)) and various acceleration techniques ([Forcing-KV](https://github.com/zju-jiyicheng/Forcing-KV), [Dummy Forcing](https://github.com/csguoh/DummyForcing), [TeaCache](https://github.com/ali-vilab/TeaCache), [FP8 Quantization](https://github.com/thu-ml/SageAttention)), facilitating research and comparative studies. Forcing-KV can also be seamlessly integrated into other codebases, including [Self Gradient Forcing](https://github.com/zhuang2002/Self_Gradient_Forcing) and [Causal-rCM](https://github.com/NVlabs/rcm).
 3. **Easy Evaluation**:We also provide evaluation scripts for conveniently assessing [VBench](https://github.com/Vchitect/VBench), [VBench-Long](https://github.com/Vchitect/VBench/tree/master/vbench2_beta_long), [Helios-Bench](https://github.com/PKU-YuanGroup/Helios), and the [Chunk Discontinuity Metric](evaluation/Raft/README.md).
 
 
@@ -57,6 +57,9 @@
 
 ## 📣 Latest News!!
 
+- **2026-12-15:** We now provide a [skill for automated reproduction](skill.md) covering environment setup, attention head classification, inference, and evaluation!
+- **2026-12-15:** We now support [Batch Serving](#batch-serving) on a single GPU. Thanks to a reduced compute bottleneck, Forcing-KV delivers larger speedups as batch size increases, reaching **up to 1.84× on Self Forcing at batch size 8**!
+- **2026-12-15:** Our [attention head classification script](#attention-head-classification) computes attention scores online for one or more prompts, averages them across prompts, and saves the head configuration as JSON.
 - **2026-05-17:**  We evaluate [Causal Forcing](https://github.com/thu-ml/Causal-Forcing) and [Causal Forcing + Forcing-KV](https://arxiv.org/abs/2605.09681) on VBench metric (84.41 vs. 84.60) and efficiency metric (22.81 FPS vs. 27.75 FPS, ~60GB memory vs. ~30GB memory on NVIDIA H200 GPU). Our method demonstrates both improved efficiency and quality！
 - **2026-05-16:**  We add our Forcing-KV on `two new base models!` (1) [Causal Forcing](https://github.com/thu-ml/Causal-Forcing) is a direct upgraded version of Self-Forcing. (2) [Raven](https://github.com/mvp-ai-lab/RAVEN) is a Self-Forcing style model trained with Consistency-model Group Relative Policy Optimization (GRPO). New [demos](assets/videos/causal_forcing_5s/) and [inference scripts](configs/causal-forcing/) are available.
 - **2026-05-13:**  We provide the script of `drift` VBench metrics [here](evaluation/VBench/drift/).
@@ -321,6 +324,10 @@ Also modify the absolute path in `utils/wan_wrapper.py` and the .yaml files unde
 
 
 
+## Attention Head Classification
+
+Run [`inference_head_profile.sh`](inference_head_profile.sh) with a text file containing one or more prompts, one per line. The script computes attention scores online, averages them across prompts, and saves the static and dynamic head assignments as a JSON config.
+
 ## 🚀 Quick Inference
 
 ### Inference Scripts
@@ -346,6 +353,21 @@ python inference.py --config_path configs/dummy-forcing/dummy_longlive_inference
 python inference.py --config_path configs/dummy-forcing/dummy_self_forcing_inference.yaml
 
 ```
+
+### Batch Serving
+
+As the compute bottleneck eases at higher concurrency, Forcing-KV achieves progressively larger speedups over baseline Self Forcing, reaching **up to 1.84× at `bs=8`**.
+
+For Self Forcing, put one prompt per line in a TXT file. Set `--batch_size` to the number of prompts to process together on one GPU.
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python inference_batch.py \
+  --config_path configs/self-forcing/self_forcing_inference.yaml \
+  --prompts prompts/example_prompts.txt \
+  --batch_size 2
+```
+
+The last batch can be smaller. Videos are saved to `output_folder` as `<prompt_index>-<sample_index>.mp4`, starting at zero. Blank lines are skipped.
 
 ### Args
 - **Generation Length**: Set the `num_output_frames` parameter in the config file to control generated length.

@@ -79,6 +79,7 @@ class CausalInferencePipeline_Self_Forcing(torch.nn.Module):
         low_memory: bool = False,
         num_output_frames: int = 84,
         sample_idx: Optional[int] = None,
+        head_probe=None,
     ) -> torch.Tensor:
         """
         Perform inference on the given noise and text prompts.
@@ -148,9 +149,10 @@ class CausalInferencePipeline_Self_Forcing(torch.nn.Module):
         expected_kv_cache_size = 21 * self.frame_seq_length if self.local_attn_size == -1 else self.local_attn_size * self.frame_seq_length
         needs_cache_reinit = (
             self.kv_cache1 is None
-            or self.kv_cache1[0]["k"].shape[1] != expected_kv_cache_size
+            or self.kv_cache1[0]["k"].shape[:2] != (batch_size, expected_kv_cache_size)
         )
         if needs_cache_reinit:
+            self.kv_cache1 = self.crossattn_cache = None
             self._initialize_kv_cache(
                 batch_size=batch_size,
                 dtype=noise.dtype,
@@ -267,14 +269,23 @@ class CausalInferencePipeline_Self_Forcing(torch.nn.Module):
 
             # Step 3.3: rerun with timestep zero to update KV cache using clean context
             context_timestep = torch.ones_like(timestep) * self.args.context_noise
+            # Only expose the final clean pass to the probe. Cache tensors stay shared.
+            probe_now = head_probe is not None and current_start_frame + current_num_frames == num_output_frames
+            cache = self.kv_cache1
+            if probe_now:
+                context_timestep.zero_()
+                cache = [dict(entry, head_probe=head_probe) for entry in cache]
             self.generator(
                 noisy_image_or_video=denoised_pred,
                 conditional_dict=conditional_dict,
                 timestep=context_timestep,
-                kv_cache=self.kv_cache1,
+                kv_cache=cache,
                 crossattn_cache=self.crossattn_cache,
                 current_start=current_start_frame * self.frame_seq_length,
             )
+
+            if probe_now:
+                return output  # No VAE decoding during head profiling.
 
             if profile:
                 block_end.record()
