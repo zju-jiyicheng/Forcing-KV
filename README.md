@@ -57,6 +57,10 @@
 <br>
 
 
+## 💡 TL;DR
+
+We find that local video continuity and long-range context utilization are distinct behaviors of attention heads in AR video generation models. A transition anchor frame in the KV cache is essential for smooth continuation, while dynamics and consistency are conveyed through region-wise inter-frame attention. Therefore, we can explore the heterogeneous redundancy of these heads and apply hybrid compression to them.
+
 ## 📣 Latest News!!
 
 - **2026-12-15:** We now provide a [skill for automated reproduction](skill.md) covering environment setup, attention head classification, inference, and evaluation!
@@ -379,7 +383,10 @@ CUDA_VISIBLE_DEVICES=0 python inference_batch.py \
 - **Helios Bench**: see the documents [here](evaluation/Helios/README.md).
 - **Chunk Discontinuity Metirc**: see the documents [here](evaluation/Raft/README.md).
 
+## 🔭 Limitations and Future Work
 
+- **More powerful video foundation models (e.g., MiniMax H3) and streaming renderers.** We have observed similar attention patterns in the KV cache of [SolarRenderer](https://github.com/Enderfga/SolarRenderer).
+- **Compact KV cache design during training.**
 
 ## <a name="cite"></a> Citation
 
