@@ -358,16 +358,12 @@ python inference.py --config_path configs/dummy-forcing/dummy_self_forcing_infer
 
 As the compute bottleneck eases at higher concurrency, Forcing-KV achieves progressively larger speedups over baseline Self Forcing, reaching **up to 1.84× at `bs=8`**.
 
-For Self Forcing, put one prompt per line in a TXT file. Set `--batch_size` to the number of prompts to process together on one GPU.
-
 ```bash
 CUDA_VISIBLE_DEVICES=0 python inference_batch.py \
   --config_path configs/self-forcing/self_forcing_inference.yaml \
   --prompts prompts/example_prompts.txt \
   --batch_size 2
 ```
-
-The last batch can be smaller. Videos are saved to `output_folder` as `<prompt_index>-<sample_index>.mp4`, starting at zero. Blank lines are skipped.
 
 ### Args
 - **Generation Length**: Set the `num_output_frames` parameter in the config file to control generated length.
